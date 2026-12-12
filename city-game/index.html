@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101b2c"><title>شهر من | بازی شهرسازی</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101b2c;color:#f7fbff;font-family:Tahoma,Arial,sans-serif}header{padding:16px 18px;background:#17263c;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}h1{font-size:21px;margin:0}.stats{display:flex;gap:8px;flex-wrap:wrap}.pill{background:#263b57;border-radius:20px;padding:8px 12px;font-size:13px}.wrap{max-width:980px;margin:auto;padding:14px}.intro{color:#c4d2e4;font-size:13px;line-height:1.8}.city{position:relative;background:#b9dca0;border:5px solid #263b57;border-radius:18px;overflow:hidden;min-height:410px;box-shadow:0 12px 30px #0005}.grid{display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(5,78px);gap:5px;padding:10px;background-color:#a8ce91;background-image:linear-gradient(45deg,#ffffff12 25%,transparent 25%,transparent 75%,#ffffff12 75%)}.tile{border:1px solid #ffffff55;border-radius:10px;background:#8fc27b;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;color:#183522;position:relative;overflow:hidden;cursor:pointer;min-width:0}.tile.road{background:#687785;border:1px solid #aeb8bf;color:white}.tile.road:after{content:"";position:absolute;width:100%;border-top:2px dashed #f5e7a5}.building{font-size:29px;display:block;filter:drop-shadow(0 3px 1px #0003)}.tile span{z-index:1}.tile.selected{outline:3px solid #ffd166;outline-offset:-3px}.toolbar{display:flex;gap:8px;overflow-x:auto;padding:12px 2px}.tool,button{border:0;border-radius:12px;padding:12px 14px;background:#263b57;color:white;font:inherit;white-space:nowrap;cursor:pointer}.tool.active,button.primary{background:#168a70}.panel{background:#17263c;border:1px solid #2a405d;border-radius:16px;padding:14px;margin-top:12px}.panel h2{font-size:16px;margin:0 0 10px}.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{flex:1;min-width:120px}.notice{font-size:12px;color:#c2d0e0;line-height:1.8;margin-top:10px}.toast{min-height:24px;color:#ffd166;font-size:13px;margin-top:8px}.footer{text-align:center;color:#8da1ba;font-size:11px;padding:18px}
+@media(max-width:520px){.grid{grid-template-rows:repeat(5,62px);gap:3px;padding:6px}.city{min-height:350px}.tile{font-size:9px}.building{font-size:24px}header{padding:13px}.wrap{padding:10px}}
+</style></head>
+<body>
+<header><h1>🏙️ شهر من</h1><div class="stats"><div class="pill">💰 سکه: <b id="money">1200</b></div><div class="pill">🏠 جمعیت: <b id="people">0</b></div><div class="pill">⭐ سطح: <b id="level">1</b></div></div></header>
+<main class="wrap"><p class="intro">به شهر خودت خوش آمدی! یک خانه، پارک یا فروشگاه انتخاب کن و روی زمین سبز بزن تا شهر خودت را بسازی. پیشرفت بازی روی همین دستگاه ذخیره می‌شود.</p>
+<section class="city"><div class="grid" id="grid"></div></section>
+<div class="toolbar" id="tools"><button class="tool active" data-type="house">🏠 خانه · ۲۰۰</button><button class="tool" data-type="shop">🏪 فروشگاه · ۳۵۰</button><button class="tool" data-type="park">🌳 پارک · ۱۵۰</button><button class="tool" data-type="road">🛣️ جاده · ۵۰</button></div>
+<section class="panel"><h2>مدیریت شهر</h2><div class="actions"><button class="primary" id="collect">💵 دریافت درآمد روزانه</button><button id="save">💾 ذخیره بازی</button><button id="reset">🔄 شروع دوباره</button></div><div class="toast" id="msg" aria-live="polite"></div><p class="notice">خانه‌ها جمعیت شهر را زیاد می‌کنند. فروشگاه‌ها درآمد روزانه می‌دهند و پارک‌ها به رشد شهر کمک می‌کنند. برای ساخت، ابزار را انتخاب کن و سپس یک خانه خالی را لمس کن.</p></section>
+</main><div class="footer">شهر من · نسخه آزمایشی موبایل</div>
+<script>
+const COST={house:200,shop:350,park:150,road:50},EMO={house:"🏠",shop:"🏪",park:"🌳",road:"🛣️"},NAME={house:"خانه",shop:"فروشگاه",park:"پارک",road:"جاده"};
+let money=1200,tiles=Array(30).fill(null),selected="house",last=0;
+const grid=document.getElementById("grid"),msg=document.getElementById("msg");
+function say(t){msg.textContent=t}
+function draw(){grid.innerHTML="";tiles.forEach((v,i)=>{const d=document.createElement("button");d.className="tile"+(v==="road"?" road":"");d.setAttribute("aria-label",v?NAME[v]:"زمین خالی");d.innerHTML=v?'<span><b class="building">'+EMO[v]+'</b>'+NAME[v]+'</span>':"<span>＋</span>";d.addEventListener("click",()=>build(i));grid.appendChild(d)});document.getElementById("money").textContent=money;document.getElementById("people").textContent=tiles.filter(x=>x==="house").length*4;document.getElementById("level").textContent=1+Math.floor(tiles.filter(Boolean).length/5)}
+function build(i){if(tiles[i]){say("این زمین قبلاً ساخته شده است.");return}let c=COST[selected];if(money<c){say("سکه کافی نداری! درآمد روزانه را دریافت کن.");return}money-=c;tiles[i]=selected;draw();save(false);say(NAME[selected]+" با موفقیت ساخته شد!")}
+function save(show=true){try{localStorage.setItem("shahr-man-save",JSON.stringify({money,tiles}));if(show)say("بازی روی دستگاهت ذخیره شد.");}catch(e){say("ذخیره‌سازی در این مرورگر در دسترس نیست.")}}
+function load(){try{const x=JSON.parse(localStorage.getItem("shahr-man-save"));if(x&&Array.isArray(x.tiles)&&x.tiles.length===30){money=Number(x.money)||0;tiles=x.tiles}}catch(e){}}
+document.querySelectorAll(".tool").forEach(b=>b.addEventListener("click",()=>{selected=b.dataset.type;document.querySelectorAll(".tool").forEach(x=>x.classList.toggle("active",x===b));say("ابزار "+NAME[selected]+" انتخاب شد. یک خانه خالی را لمس کن.")}));
+document.getElementById("collect").onclick=()=>{let shops=tiles.filter(x=>x==="shop").length,homes=tiles.filter(x=>x==="house").length;let gain=100+shops*120+homes*10;money+=gain;draw();save(false);say(gain+" سکه درآمد گرفتی!")};
+document.getElementById("save").onclick=()=>save(true);
+document.getElementById("reset").onclick=()=>{if(confirm("همه پیشرفت بازی پاک شود؟")){money=1200;tiles=Array(30).fill(null);save(false);draw();say("شهر جدیدت آماده است.")}};
+load();draw();
+</script></body></html>
