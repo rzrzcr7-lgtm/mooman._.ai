@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101b2c"><title>شهر من 3D | دنیای مشترک</title>
+<style>
+:root{--panel:#14243aee;--line:#ffffff22;--gold:#ffd166;--green:#16a085}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bc9df;color:#fff;font-family:Tahoma,Arial,sans-serif}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+.top{position:fixed;top:10px;right:10px;left:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.brand,.stats,.panel,.hint,.connect{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(12px);border-radius:15px;box-shadow:0 8px 28px #07111c44}
+.brand{padding:10px 13px;font-weight:bold}.brand small{display:block;font-size:10px;color:#b9c9dc;margin-top:4px;font-weight:normal}
+.stats{padding:9px 11px;display:flex;gap:12px;font-size:12px}.stats b{color:var(--gold)}
+.panel{position:fixed;right:10px;bottom:10px;padding:12px;width:min(320px,calc(100vw - 20px))}
+.panel h2{font-size:14px;margin:0 0 9px}.row{display:flex;gap:7px;flex-wrap:wrap}
+button,input{font:inherit}button{border:1px solid #ffffff20;background:#29425e;color:#fff;border-radius:10px;padding:10px 11px;font-size:12px;cursor:pointer}
+button.active,button.primary{background:#087f68;border-color:#32c5a5}
+button:disabled{opacity:.45}
+.tools button{flex:1;min-width:65px}.panel p{font-size:11px;line-height:1.6;color:#c5d4e6;margin:9px 0 0}
+.hint{position:fixed;top:76px;left:10px;padding:9px 12px;font-size:11px;color:#e5efff;max-width:210px}
+.connect{position:fixed;top:128px;left:10px;padding:9px;width:210px}
+.connect input{width:100%;background:#0d1929;color:white;border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:6px;font-size:11px}
+.status{font-size:10px;color:#b8d8d0;margin-top:6px}
+#joystick{position:fixed;left:20px;bottom:22px;width:120px;height:120px;border-radius:50%;background:#10243a55;border:2px solid #ffffff66;touch-action:none}
+#stick{position:absolute;width:48px;height:48px;border-radius:50%;background:#e8f4ffbb;left:34px;top:34px;box-shadow:0 3px 12px #0005}
+#actions{position:fixed;left:155px;bottom:28px;display:flex;flex-direction:column;gap:8px}
+#actions button{width:66px;height:48px;background:#14243acc}
+#toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#10243aee;padding:12px 18px;border-radius:12px;border:1px solid var(--line);font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+@media(min-width:800px){#joystick,#actions{display:none}.panel{width:340px}.hint{max-width:270px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div class="top"><div class="brand">🏙️ شهر من 3D <small>دنیای بزرگ و مشترک</small></div><div class="stats"><span>💰 <b id="coins">1500</b></span><span>🏠 <b id="buildings">0</b></span><span>👥 <b id="online">1</b></span></div></div>
+<div class="hint">حرکت: کلیدهای WASD یا فلش‌ها · موبایل: جوی‌استیک پایین صفحه<br>برای ساخت، حالت ساخت را روشن کن و روی زمین بزن.</div>
+<div class="connect"><input id="playerName" maxlength="18" placeholder="نام بازیکن"><input id="serverUrl" placeholder="آدرس سرور آنلاین (اختیاری)"><button id="connectBtn" class="primary" style="width:100%">ورود به دنیای مشترک</button><div class="status" id="status">حالت آزمایشی محلی فعال است.</div></div>
+<div class="panel"><h2>ابزار شهرسازی</h2><div class="row tools"><button data-build="house" class="active">🏠 خانه ۲۰۰</button><button data-build="shop">🏪 فروشگاه ۳۵۰</button><button data-build="park">🌳 پارک ۱۵۰</button></div><div class="row" style="margin-top:7px"><button id="buildMode" class="primary">🔨 حالت ساخت: خاموش</button><button id="saveBtn">💾 ذخیره</button><button id="resetBtn">↻ شروع دوباره</button></div><p>روی زمین کلیک کن تا ساختمان بسازی. با حرکت در شهر، محله‌ها را کشف کن. برای دیدن بازیکنان دیگر، سرور آنلاین باید راه‌اندازی شده باشد.</p></div>
+<div id="joystick"><div id="stick"></div></div><div id="actions"><button id="jump">⬆️ پرش</button><button id="rotate">↻ دوربین</button></div><div id="toast"></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const mount=document.getElementById('game'),scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc9df);scene.fog=new THREE.Fog(0x9bc9df,65,190);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,500);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdff3ff,0x59724b,2.1));const sun=new THREE.DirectionalLight(0xfff0d2,2.5);sun.position.set(-35,55,25);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+const mat=(c,r=.85)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const grass=mat(0x78ae68),roadMat=mat(0x414d5a),lineMat=mat(0xf4dfa0),white=mat(0xffffff),playerMat=mat(0x1675d1),dark=mat(0x26374a);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(220,220),grass);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const grid=new THREE.GridHelper(220,44,0x4c8051,0x8dbb7a);grid.position.y=.025;scene.add(grid);
+function box(w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+for(let i=-5;i<=5;i++){box(8,.08,7,roadMat,i*18,.06,0);box(.18,.02,3,lineMat,i*18,.12,0)}
+for(let z=-4;z<=4;z++){box(7,.08,8,roadMat,0,.07,z*18);box(3,.02,.18,lineMat,0,.13,z*18)}
+function makeBuilding(type,x,z){
+ const group=new THREE.Group();group.position.set(x,0,z);scene.add(group);
+ const colors={house:[0xe8c69b,0xb86f50],shop:[0xd9e5ed,0x247f9d],park:[0x438f52,0x2d713d]};
+ if(type==='park'){const lawn=new THREE.Mesh(new THREE.BoxGeometry(5,.18,5),mat(0x5ca85b));lawn.position.y=.12;group.add(lawn);for(const [tx,tz] of [[-1,-1],[1,1],[-1,1],[1,-1]]){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.18,1.3,7),mat(0x765034));trunk.position.set(tx,.8,tz);group.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(.85,9,7),mat(0x287a3d));crown.position.set(tx,1.8,tz);group.add(crown)}}
+ else{const [c1,c2]=colors[type];const w=type==='shop'?5:4.5,d=type==='shop'?4.5:4.5,h=type==='shop'?4:5+Math.random()*1.8;const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c1));body.position.y=h/2+.1;body.castShadow=true;group.add(body);const roof=new THREE.Mesh(new THREE.ConeGeometry(type==='shop'?3.8:3.5,1.8,4),mat(c2));roof.position.y=h+1;roof.rotation.y=Math.PI/4;group.add(roof);const door=new THREE.Mesh(new THREE.BoxGeometry(.85,1.8,.12),dark);door.position.set(0,1,.0+d/2+.07);group.add(door);for(let wx of [-1.25,1.25]){const win=new THREE.Mesh(new THREE.BoxGeometry(.8,.85,.1),mat(0x8bd3e8,.25));win.position.set(wx,2.6,d/2+.08);group.add(win)}}
+ group.userData={type};return group;
+}
+const player=new THREE.Group();const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.8,4,8),playerMat);torso.position.y=1.15;torso.castShadow=true;player.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),mat(0xf1c9a5));head.position.y=2;player.add(head);scene.add(player);player.position.set(0,0,9);
+let coins=1500,selected='house',buildMode=false,buildings=[],remotePlayers=new Map(),keys={},move={x:0,z:0},yaw=0,ws=null,online=false;
+const cost={house:200,shop:350,park:150};const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),1900)}
+function stats(){document.getElementById('coins').textContent=coins;document.getElementById('buildings').textContent=buildings.length;document.getElementById('online').textContent=remotePlayers.size+1}
+function addBuild(type,x,z,id){const b=makeBuilding(type,x,z);b.userData.id=id||('b'+Date.now()+Math.random());buildings.push(b);stats();return b}
+function place(type,x,z){if(coins<cost[type]){toast('سکه کافی نداری!');return}coins-=cost[type];const b=addBuild(type,Math.round(x/2)*2,Math.round(z/2)*2);stats();if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'build',building:{id:b.userData.id,kind:type,x:b.position.x,z:b.position.z}}));save();toast('ساختمان ساخته شد!')}
+document.querySelectorAll('[data-build]').forEach(btn=>btn.onclick=()=>{selected=btn.dataset.build;document.querySelectorAll('[data-build]').forEach(b=>b.classList.toggle('active',b===btn));toast('انتخاب شد: '+({house:'خانه',shop:'فروشگاه',park:'پارک'}[selected]))});
+document.getElementById('buildMode').onclick=()=>{buildMode=!buildMode;document.getElementById('buildMode').textContent='🔨 حالت ساخت: '+(buildMode?'روشن':'خاموش');toast(buildMode?'روی زمین برای ساخت لمس کن':'حالت ساخت خاموش شد')};
+function save(){try{localStorage.setItem('shahr3d-save',JSON.stringify({coins,items:buildings.map(b=>({kind:b.userData.type,x:b.position.x,z:b.position.z}))}))}catch{}}
+function load(){try{const d=JSON.parse(localStorage.getItem('shahr3d-save'));if(d){coins=d.coins||1500;(d.items||[]).forEach(v=>addBuild(v.kind,v.x,v.z))}}catch{}stats()}
+document.getElementById('saveBtn').onclick=()=>{save();toast('پیشرفت روی این دستگاه ذخیره شد')};
+document.getElementById('resetBtn').onclick=()=>{if(confirm('شهر و ذخیره محلی پاک شود؟')){buildings.forEach(b=>scene.remove(b));buildings=[];coins=1500;save();stats();toast('شهر تازه ساخته شد')}};
+renderer.domElement.addEventListener('pointerdown',e=>{if(!buildMode)return;pointer.x=e.clientX/innerWidth*2-1;pointer.y=-(e.clientY/innerHeight)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObject(ground);if(hits.length){const p=hits[0].point;if(Math.abs(p.x)<100&&Math.abs(p.z)<100)place(selected,p.x,p.z)}});
+function addRemote(id,name,x,z){if(remotePlayers.has(id))return remotePlayers.get(id);const g=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.43,.75,4,8),mat(0xe4a33a));body.position.y=1.1;g.add(body);const h=new THREE.Mesh(new THREE.SphereGeometry(.3,12,10),mat(0xf1c9a5));h.position.y=1.95;g.add(h);scene.add(g);g.userData.name=name;remotePlayers.set(id,g);return g}
+function connect(){const name=document.getElementById('playerName').value.trim()||'بازیکن';let url=document.getElementById('serverUrl').value.trim();if(!url)url=(location.protocol==='https:'?'wss://':'ws://')+location.host;try{ws=new WebSocket(url)}catch{toast('آدرس سرور درست نیست');return}
+document.getElementById('status').textContent='در حال اتصال به سرور...';
+ws.onopen=()=>{online=true;document.getElementById('status').textContent='متصل به دنیای مشترک';ws.send(JSON.stringify({type:'join',name,x:player.position.x,z:player.position.z}));toast('به شهر آنلاین خوش آمدی')};
+ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.type==='world'){(m.buildings||[]).forEach(v=>{if(!buildings.some(b=>b.userData.id===v.id))addBuild(v.kind,v.x,v.z,v.id)});(m.players||[]).forEach(p=>{if(p.id!==m.selfId)addRemote(p.id,p.name,p.x,p.z)})}if(m.type==='player'){if(m.id!==m.selfId){const g=addRemote(m.id,m.name,m.x,m.z);g.position.set(m.x,0,m.z)}}if(m.type==='left'){const g=remotePlayers.get(m.id);if(g)scene.remove(g);remotePlayers.delete(m.id);stats()}if(m.type==='built'&&m.building&&!buildings.some(b=>b.userData.id===m.building.id))addBuild(m.building.kind,m.building.x,m.building.z,m.building.id);if(m.type==='error')toast(m.message||'خطای سرور')};
+ws.onclose=()=>{online=false;document.getElementById('status').textContent='اتصال قطع شد؛ حالت محلی ادامه دارد.';toast('ارتباط با سرور قطع شد')};ws.onerror=()=>{document.getElementById('status').textContent='سرور در دسترس نیست؛ حالت محلی فعال است.'};
+}
+document.getElementById('connectBtn').onclick=connect;
+const joy=document.getElementById('joystick'),stick=document.getElementById('stick');let joyOn=false;
+joy.addEventListener('pointerdown',e=>{joyOn=true;joy.setPointerCapture(e.pointerId);joyMove(e)});joy.addEventListener('pointermove',e=>{if(joyOn)joyMove(e)});function joyMove(e){const r=joy.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.min(38,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);const x=Math.cos(a)*len,y=Math.sin(a)*len;stick.style.transform='translate('+x+'px,'+y+'px)';move.x=x/38;move.z=y/38}function joyEnd(){joyOn=false;move.x=0;move.z=0;stick.style.transform='translate(0,0)'}joy.addEventListener('pointerup',joyEnd);joy.addEventListener('pointercancel',joyEnd);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+document.getElementById('rotate').onclick=()=>yaw+=Math.PI/4;document.getElementById('jump').onclick=()=>{player.position.y=.8;setTimeout(()=>player.position.y=0,350)};
+let lastSend=0;function animate(t){requestAnimationFrame(animate);const f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)+(-move.z),r=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+(move.x);const len=Math.hypot(f,r)||1;const speed=.19;const dx=(r*Math.cos(yaw)-f*Math.sin(yaw))/len*speed,dz=(r*Math.sin(yaw)+f*Math.cos(yaw))/len*speed;if(f||r){player.position.x+=dx;player.position.z+=dz;player.rotation.y=Math.atan2(dx,dz)}player.position.x=THREE.MathUtils.clamp(player.position.x,-100,100);player.position.z=THREE.MathUtils.clamp(player.position.z,-100,100);
+const desired=new THREE.Vector3(player.position.x+Math.sin(yaw)*10,7.5,player.position.z+Math.cos(yaw)*10);camera.position.lerp(desired,.09);camera.lookAt(player.position.x,1.2,player.position.z);
+if(ws&&ws.readyState===1&&t-lastSend>120){ws.send(JSON.stringify({type:'move',x:player.position.x,z:player.position.z}));lastSend=t}
+renderer.render(scene,camera)}load();requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
