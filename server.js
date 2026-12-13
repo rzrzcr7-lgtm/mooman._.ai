@@ -18,7 +18,7 @@ const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || process.env.MODEL || 'cla
 const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4.1-mini';
 const RATE = parseInt(process.env.RATE_LIMIT_PER_MIN || '15', 10);
 const SYSTEM = fs.readFileSync(path.join(__dirname, 'system-prompt.txt'), 'utf8');
-const PUBLIC = path.join(__dirname, 'public');
+const PUBLIC = __dirname;
 const MAX_MSGS = 40, MAX_CHARS = 8000, MAX_BODY = 200 * 1024;
 
 if (!ANTHROPIC_API_KEY && !OPENAI_API_KEY) console.warn('⚠️  هیچ کلید API تنظیم نشده است؛ فایل .env را پیکربندی کنید.');
@@ -153,6 +153,7 @@ async function handleChat(req, res) {
 function serveStatic(req, res) {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (p === '/') p = '/index.html';
+  if (!['/index.html', '/favicon.svg'].includes(p)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('صفحه پیدا نشد'); }
   const file = path.normalize(path.join(PUBLIC, p));
   if (!file.startsWith(PUBLIC + path.sep)) { res.writeHead(403); return res.end('Forbidden'); }
   fs.readFile(file, (err, data) => {
