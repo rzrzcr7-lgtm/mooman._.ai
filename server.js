@@ -150,6 +150,49 @@ async function handleChat(req, res) {
   res.end();
 }
 
+
+async function getProviderAnswer(provider, messages) {
+  const key = provider === 'openai' ? OPENAI_API_KEY : ANTHROPIC_API_KEY;
+  if (!key) throw new Error(provider === 'openai' ? 'کلید OpenAI تنظیم نشده است.' : 'کلید Claude تنظیم نشده است.');
+  let response;
+  if (provider === 'openai') {
+    response = await fetch(process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model: OPENAI_MODEL, messages: [{ role: 'system', content: SYSTEM }, ...messages] }),
+    });
+  } else {
+    response = await fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com') + '/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model: ANTHROPIC_MODEL, max_tokens: 2048, system: SYSTEM, messages }),
+    });
+  }
+  if (!response.ok) throw new Error(`${provider} error ${response.status}`);
+  const data = await response.json();
+  if (provider === 'openai') return data.choices?.[0]?.message?.content || 'پاسخی دریافت نشد.';
+  return (data.content || []).filter(x => x.type === 'text').map(x => x.text).join('\n') || 'پاسخی دریافت نشد.';
+}
+
+async function handleCompare(req, res) {
+  const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
+  if (limited(clientIp(req))) return send(429, { error: 'درخواست‌ها زیاد است؛ کمی صبر کنید و دوباره امتحان کنید.' });
+  let body;
+  try { body = JSON.parse(await readBody(req)); } catch { return send(400, { error: 'درخواست نامعتبر است.' }); }
+  const messages = sanitize(body.messages);
+  if (!messages) return send(400, { error: 'پیام نامعتبر است.' });
+  if (!OPENAI_API_KEY || !ANTHROPIC_API_KEY) return send(503, { error: 'برای مقایسه، مدیر سایت باید هر دو کلید API را در تنظیمات امن هاست وارد کند.' });
+  try {
+    const [openai, claude] = await Promise.all([
+      getProviderAnswer('openai', messages), getProviderAnswer('anthropic', messages)
+    ]);
+    return send(200, { openai, claude });
+  } catch (e) {
+    console.error('Compare request failed:', e.message);
+    return send(502, { error: 'دریافت پاسخ از یکی از سرویس‌ها ناموفق بود. تنظیمات API را بررسی کنید.' });
+  }
+}
+
 function serveStatic(req, res) {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (p === '/') p = '/index.html';
@@ -168,6 +211,7 @@ function serveStatic(req, res) {
 
 http.createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/api/chat') return handleChat(req, res).catch(() => { try { res.end(); } catch (_) {} });
+  if (req.method === 'POST' && req.url === '/api/compare') return handleCompare(req, res).catch(() => { try { res.end(); } catch (_) {} });
   if (req.method === 'GET' && req.url === '/health') { res.writeHead(200); return res.end('ok'); }
   if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res);
   res.writeHead(405); res.end();
