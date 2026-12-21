@@ -109,7 +109,7 @@ textarea::placeholder{color:var(--muted)}
 <main id="main"><div class="wrap" id="chat"></div></main>
 
 <footer>
-  <div class="provider-row"><label for="provider">مدل گفتگو:</label><select id="provider"><option value="anthropic">Claude</option><option value="openai">ChatGPT / OpenAI</option></select><span>انتخاب سرویس برای هر گفتگو</span></div>
+  <div class="provider-row"><label for="provider">مدل گفتگو:</label><select id="provider"><option value="anthropic">Claude</option><option value="openai">ChatGPT / OpenAI</option><option value="compare">مقایسه هم‌زمان هر دو</option></select><span>انتخاب سرویس برای هر گفتگو</span></div>
   <form id="form">
     <textarea id="input" rows="1" placeholder="هر چی می‌خوای بپرس…" maxlength="8000" autofocus></textarea>
     <button id="send" type="submit" aria-label="ارسال">
@@ -205,6 +205,19 @@ textarea::placeholder{color:var(--muted)}
     const bubble = addMsg('bot', '');
     bubble.innerHTML = '<span class="dots"><span></span><span></span><span></span></span>';
     let answer = '';
+    if (provider.value === 'compare') {
+      try {
+        const res = await fetch('/api/compare', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history }) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'خطایی رخ داد.');
+        bubble.innerHTML = '<strong>پاسخ ChatGPT / OpenAI</strong><br>' + render(data.openai) + '<hr><strong>پاسخ Claude</strong><br>' + render(data.claude);
+        answer = 'پاسخ OpenAI:\\n' + data.openai + '\\n\\nپاسخ Claude:\\n' + data.claude;
+        history.push({ role: 'assistant', content: answer }); persist(); scroll();
+      } catch (err) {
+        history.pop(); input.value = text; autosize(); bubble.className = 'bubble err'; bubble.textContent = err.message;
+      } finally { busy = false; sendBtn.disabled = false; input.focus(); }
+      return;
+    }
 
     try {
       const res = await fetch('/api/chat', {
